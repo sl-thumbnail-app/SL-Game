@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Shadow Escape PRO+</title>
+<style>
+body{margin:0;overflow:hidden;background:#111;font-family:sans-serif;}
+canvas{display:block;}
+#menu{
+position:absolute;top:0;left:0;width:100%;height:100%;
+display:flex;flex-direction:column;justify-content:center;align-items:center;
+color:white;background:#000c;
+}
+button{padding:10px 20px;margin:5px;font-size:16px;border:none;border-radius:8px;}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="menu">
+<h1>🏃 Shadow Escape</h1>
+<p id="info">Tap to Jump</p>
+<button onclick="start()">Start</button>
+<button onclick="changeSkin()">Change Skin</button>
+</div>
+
+<audio id="bgm" loop src="https://cdn.pixabay.com/audio/2022/03/15/audio_115b9b3c6c.mp3"></audio>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+canvas.width=innerWidth;
+canvas.height=innerHeight;
+
+let player, obstacles, score, speed, running=false;
+let shield=false, slow=false;
+let skin=localStorage.getItem("skin")||"cyan";
+
+let high=localStorage.getItem("high")||0;
+let achievements=JSON.parse(localStorage.getItem("ach")||"[]");
+
+function init(){
+player={x:100,y:canvas.height-150,w:40,h:80,vy:0,j:false};
+obstacles=[];
+score=0;
+speed=6;
+shield=false;
+slow=false;
+}
+
+function start(){
+document.getElementById("menu").style.display="none";
+document.getElementById("bgm").play();
+init();
+running=true;
+loop();
+}
+
+function spawn(){
+obstacles.push({x:canvas.width,y:canvas.height-100,w:40,h:40});
+}
+setInterval(spawn,1500);
+
+// DRAW HUMAN
+function drawPlayer(){
+ctx.fillStyle=skin;
+
+// head
+ctx.beginPath();
+ctx.arc(player.x+20,player.y-10,10,0,Math.PI*2);
+ctx.fill();
+
+// body
+ctx.fillRect(player.x+15,player.y,10,30);
+
+// legs
+ctx.fillRect(player.x+10,player.y+30,8,20);
+ctx.fillRect(player.x+22,player.y+30,8,20);
+}
+
+function update(){
+player.vy+=1;
+player.y+=player.vy;
+
+if(player.y>canvas.height-150){
+player.y=canvas.height-150;
+player.vy=0;
+player.j=false;
+}
+
+obstacles.forEach(o=>{
+o.x-=slow?3:speed;
+
+if(
+player.x<o.x+o.w &&
+player.x+40>o.x &&
+player.y<o.y+o.h &&
+player.y+80>o.y
+){
+if(shield){
+shield=false;
+}else{
+gameOver();
+}
+}
+});
+
+obstacles=obstacles.filter(o=>o.x>-50);
+
+score++;
+speed+=0.002;
+
+// achievements
+if(score>500 && !achievements.includes("pro")){
+achievements.push("pro");
+alert("🏆 Achievement Unlocked!");
+localStorage.setItem("ach",JSON.stringify(achievements));
+}
+}
+
+function draw(){
+ctx.fillStyle="#111";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+
+// player
+drawPlayer();
+
+// obstacles
+ctx.fillStyle="red";
+obstacles.forEach(o=>ctx.fillRect(o.x,o.y,o.w,o.h));
+
+// UI
+ctx.fillStyle="white";
+ctx.font="20px Arial";
+ctx.fillText("Score: "+score,20,40);
+ctx.fillText("High: "+high,20,70);
+
+if(shield) ctx.fillText("🛡 Shield ON",20,100);
+if(slow) ctx.fillText("🐢 Slow Mode",20,130);
+}
+
+function loop(){
+if(!running) return;
+update();
+draw();
+requestAnimationFrame(loop);
+}
+
+function jump(){
+if(!player.j){
+player.vy=-18;
+player.j=true;
+}
+}
+
+function gameOver(){
+running=false;
+document.getElementById("bgm").pause();
+
+if(score>high){
+localStorage.setItem("high",score);
+}
+
+document.getElementById("menu").style.display="flex";
+document.getElementById("info").innerHTML=
+"Game Over<br>Score:"+score+"<br>High:"+high;
+}
+
+// POWERUPS
+setInterval(()=>{
+if(Math.random()<0.3) shield=true;
+if(Math.random()<0.3){
+slow=true;
+setTimeout(()=>slow=false,3000);
+}
+},5000);
+
+// SKINS
+function changeSkin(){
+skin = (skin==="cyan")?"yellow":(skin==="yellow")?"lime":"cyan";
+localStorage.setItem("skin",skin);
+}
+
+// controls
+window.addEventListener("touchstart",jump);
+window.addEventListener("keydown",jump);
+
+</script>
+</body>
+</html>
